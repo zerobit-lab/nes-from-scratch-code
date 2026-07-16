@@ -1,0 +1,78 @@
+// 256 個の opcode → (関数, アドレッシングモード, サイクル, ページ跨ぎ) の表。
+#include "nes/cpu.hpp"
+
+namespace nes {
+
+#define E(F, AM, C, X)                                                                                                 \
+    { &Cpu::F, &Cpu::am_##AM, C, X }
+
+const Cpu::OpEntry Cpu::kTable[256] = {
+    /* 00 */ E(BRK, imp, 7, false), E(ORA, izx, 6, false), E(XXX, imp, 2, false),   E(SLO, izx, 8, false),
+    /* 04 */ E(NOP, zp, 3, false),  E(ORA, zp, 3, false),  E(ASL, zp, 5, false),    E(SLO, zp, 5, false),
+    /* 08 */ E(PHP, imp, 3, false), E(ORA, imm, 2, false), E(ASL_A, imp, 2, false), E(XXX, imm, 2, false),
+    /* 0C */ E(NOP, abs, 4, false), E(ORA, abs, 4, false), E(ASL, abs, 6, false),   E(SLO, abs, 6, false),
+    /* 10 */ E(BPL, imp, 2, false), E(ORA, izy, 5, true),  E(XXX, imp, 2, false),   E(SLO, izy, 8, false),
+    /* 14 */ E(NOP, zpx, 4, false), E(ORA, zpx, 4, false), E(ASL, zpx, 6, false),   E(SLO, zpx, 6, false),
+    /* 18 */ E(CLC, imp, 2, false), E(ORA, aby, 4, true),  E(NOP, imp, 2, false),   E(SLO, aby, 7, false),
+    /* 1C */ E(NOP, abx, 4, true),  E(ORA, abx, 4, true),  E(ASL, abx, 7, false),   E(SLO, abx, 7, false),
+    /* 20 */ E(JSR, abs, 6, false), E(AND, izx, 6, false), E(XXX, imp, 2, false),   E(RLA, izx, 8, false),
+    /* 24 */ E(BIT, zp, 3, false),  E(AND, zp, 3, false),  E(ROL, zp, 5, false),    E(RLA, zp, 5, false),
+    /* 28 */ E(PLP, imp, 4, false), E(AND, imm, 2, false), E(ROL_A, imp, 2, false), E(XXX, imm, 2, false),
+    /* 2C */ E(BIT, abs, 4, false), E(AND, abs, 4, false), E(ROL, abs, 6, false),   E(RLA, abs, 6, false),
+    /* 30 */ E(BMI, imp, 2, false), E(AND, izy, 5, true),  E(XXX, imp, 2, false),   E(RLA, izy, 8, false),
+    /* 34 */ E(NOP, zpx, 4, false), E(AND, zpx, 4, false), E(ROL, zpx, 6, false),   E(RLA, zpx, 6, false),
+    /* 38 */ E(SEC, imp, 2, false), E(AND, aby, 4, true),  E(NOP, imp, 2, false),   E(RLA, aby, 7, false),
+    /* 3C */ E(NOP, abx, 4, true),  E(AND, abx, 4, true),  E(ROL, abx, 7, false),   E(RLA, abx, 7, false),
+    /* 40 */ E(RTI, imp, 6, false), E(EOR, izx, 6, false), E(XXX, imp, 2, false),   E(SRE, izx, 8, false),
+    /* 44 */ E(NOP, zp, 3, false),  E(EOR, zp, 3, false),  E(LSR, zp, 5, false),    E(SRE, zp, 5, false),
+    /* 48 */ E(PHA, imp, 3, false), E(EOR, imm, 2, false), E(LSR_A, imp, 2, false), E(XXX, imm, 2, false),
+    /* 4C */ E(JMP, abs, 3, false), E(EOR, abs, 4, false), E(LSR, abs, 6, false),   E(SRE, abs, 6, false),
+    /* 50 */ E(BVC, imp, 2, false), E(EOR, izy, 5, true),  E(XXX, imp, 2, false),   E(SRE, izy, 8, false),
+    /* 54 */ E(NOP, zpx, 4, false), E(EOR, zpx, 4, false), E(LSR, zpx, 6, false),   E(SRE, zpx, 6, false),
+    /* 58 */ E(CLI, imp, 2, false), E(EOR, aby, 4, true),  E(NOP, imp, 2, false),   E(SRE, aby, 7, false),
+    /* 5C */ E(NOP, abx, 4, true),  E(EOR, abx, 4, true),  E(LSR, abx, 7, false),   E(SRE, abx, 7, false),
+    /* 60 */ E(RTS, imp, 6, false), E(ADC, izx, 6, false), E(XXX, imp, 2, false),   E(RRA, izx, 8, false),
+    /* 64 */ E(NOP, zp, 3, false),  E(ADC, zp, 3, false),  E(ROR, zp, 5, false),    E(RRA, zp, 5, false),
+    /* 68 */ E(PLA, imp, 4, false), E(ADC, imm, 2, false), E(ROR_A, imp, 2, false), E(XXX, imm, 2, false),
+    /* 6C */ E(JMP, ind, 5, false), E(ADC, abs, 4, false), E(ROR, abs, 6, false),   E(RRA, abs, 6, false),
+    /* 70 */ E(BVS, imp, 2, false), E(ADC, izy, 5, true),  E(XXX, imp, 2, false),   E(RRA, izy, 8, false),
+    /* 74 */ E(NOP, zpx, 4, false), E(ADC, zpx, 4, false), E(ROR, zpx, 6, false),   E(RRA, zpx, 6, false),
+    /* 78 */ E(SEI, imp, 2, false), E(ADC, aby, 4, true),  E(NOP, imp, 2, false),   E(RRA, aby, 7, false),
+    /* 7C */ E(NOP, abx, 4, true),  E(ADC, abx, 4, true),  E(ROR, abx, 7, false),   E(RRA, abx, 7, false),
+    /* 80 */ E(NOP, imm, 2, false), E(STA, izx, 6, false), E(NOP, imm, 2, false),   E(SAX, izx, 6, false),
+    /* 84 */ E(STY, zp, 3, false),  E(STA, zp, 3, false),  E(STX, zp, 3, false),    E(SAX, zp, 3, false),
+    /* 88 */ E(DEY, imp, 2, false), E(NOP, imm, 2, false), E(TXA, imp, 2, false),   E(XXX, imm, 2, false),
+    /* 8C */ E(STY, abs, 4, false), E(STA, abs, 4, false), E(STX, abs, 4, false),   E(SAX, abs, 4, false),
+    /* 90 */ E(BCC, imp, 2, false), E(STA, izy, 6, false), E(XXX, imp, 2, false),   E(XXX, izy, 6, false),
+    /* 94 */ E(STY, zpx, 4, false), E(STA, zpx, 4, false), E(STX, zpy, 4, false),   E(SAX, zpy, 4, false),
+    /* 98 */ E(TYA, imp, 2, false), E(STA, aby, 5, false), E(TXS, imp, 2, false),   E(XXX, aby, 5, false),
+    /* 9C */ E(XXX, abx, 5, false), E(STA, abx, 5, false), E(XXX, aby, 5, false),   E(XXX, aby, 5, false),
+    /* A0 */ E(LDY, imm, 2, false), E(LDA, izx, 6, false), E(LDX, imm, 2, false),   E(LAX, izx, 6, false),
+    /* A4 */ E(LDY, zp, 3, false),  E(LDA, zp, 3, false),  E(LDX, zp, 3, false),    E(LAX, zp, 3, false),
+    /* A8 */ E(TAY, imp, 2, false), E(LDA, imm, 2, false), E(TAX, imp, 2, false),   E(LAX, imm, 2, false),
+    /* AC */ E(LDY, abs, 4, false), E(LDA, abs, 4, false), E(LDX, abs, 4, false),   E(LAX, abs, 4, false),
+    /* B0 */ E(BCS, imp, 2, false), E(LDA, izy, 5, true),  E(XXX, imp, 2, false),   E(LAX, izy, 5, true),
+    /* B4 */ E(LDY, zpx, 4, false), E(LDA, zpx, 4, false), E(LDX, zpy, 4, false),   E(LAX, zpy, 4, false),
+    /* B8 */ E(CLV, imp, 2, false), E(LDA, aby, 4, true),  E(TSX, imp, 2, false),   E(XXX, aby, 4, true),
+    /* BC */ E(LDY, abx, 4, true),  E(LDA, abx, 4, true),  E(LDX, aby, 4, true),    E(LAX, aby, 4, true),
+    /* C0 */ E(CPY, imm, 2, false), E(CMP, izx, 6, false), E(NOP, imm, 2, false),   E(DCP, izx, 8, false),
+    /* C4 */ E(CPY, zp, 3, false),  E(CMP, zp, 3, false),  E(DEC, zp, 5, false),    E(DCP, zp, 5, false),
+    /* C8 */ E(INY, imp, 2, false), E(CMP, imm, 2, false), E(DEX, imp, 2, false),   E(XXX, imm, 2, false),
+    /* CC */ E(CPY, abs, 4, false), E(CMP, abs, 4, false), E(DEC, abs, 6, false),   E(DCP, abs, 6, false),
+    /* D0 */ E(BNE, imp, 2, false), E(CMP, izy, 5, true),  E(XXX, imp, 2, false),   E(DCP, izy, 8, false),
+    /* D4 */ E(NOP, zpx, 4, false), E(CMP, zpx, 4, false), E(DEC, zpx, 6, false),   E(DCP, zpx, 6, false),
+    /* D8 */ E(CLD, imp, 2, false), E(CMP, aby, 4, true),  E(NOP, imp, 2, false),   E(DCP, aby, 7, false),
+    /* DC */ E(NOP, abx, 4, true),  E(CMP, abx, 4, true),  E(DEC, abx, 7, false),   E(DCP, abx, 7, false),
+    /* E0 */ E(CPX, imm, 2, false), E(SBC, izx, 6, false), E(NOP, imm, 2, false),   E(ISB, izx, 8, false),
+    /* E4 */ E(CPX, zp, 3, false),  E(SBC, zp, 3, false),  E(INC, zp, 5, false),    E(ISB, zp, 5, false),
+    /* E8 */ E(INX, imp, 2, false), E(SBC, imm, 2, false), E(NOP, imp, 2, false),   E(SBC, imm, 2, false),
+    /* EC */ E(CPX, abs, 4, false), E(SBC, abs, 4, false), E(INC, abs, 6, false),   E(ISB, abs, 6, false),
+    /* F0 */ E(BEQ, imp, 2, false), E(SBC, izy, 5, true),  E(XXX, imp, 2, false),   E(ISB, izy, 8, false),
+    /* F4 */ E(NOP, zpx, 4, false), E(SBC, zpx, 4, false), E(INC, zpx, 6, false),   E(ISB, zpx, 6, false),
+    /* F8 */ E(SED, imp, 2, false), E(SBC, aby, 4, true),  E(NOP, imp, 2, false),   E(ISB, aby, 7, false),
+    /* FC */ E(NOP, abx, 4, true),  E(SBC, abx, 4, true),  E(INC, abx, 7, false),   E(ISB, abx, 7, false),
+};
+
+#undef E
+
+}  // namespace nes
