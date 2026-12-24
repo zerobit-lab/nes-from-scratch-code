@@ -14,6 +14,7 @@ public:
             c.chr_ram.resize(8 * 1024);
         }
         chr_banks_ = c.chr_rom.empty() ? 8 : c.chr_rom.size() / 0x0400;
+        remap();  // 電源オンの時点で、$E000- に最終バンクを割り当てる
     }
 
     uint8_t cpu_read(uint16_t a) override {
@@ -67,9 +68,9 @@ public:
     // CHR 領域 $0000-$1FFF の読み出し。1KB×8 スロットに分割し、
     // chr_slot_ の割当表でバンク変換してから ROM/RAM を参照する
     uint8_t ppu_read(uint16_t a) override {
-        clock_a12(a);  // CHR フェッチのたびに A12 を監視して IRQ カウンタを駆動
         int slot = (a >> 10) & 7;  // 1KB 単位のスロット番号 ($0000-→0, ..., $1C00-→7)
-        uint32_t off = chr_slot_[slot] * 0x0400 + (a & 0x03FF);  // バンク番号×1KB + バンク内オフセット
+        // バンク番号×1KB + バンク内オフセット。ROM の大きさを超えた番号は先頭へ戻す
+        uint32_t off = (chr_slot_[slot] % chr_banks_) * 0x0400 + (a & 0x03FF);
         if (!c_.chr_rom.empty()) {
             return c_.chr_rom[off];  // CHR ROM 搭載カート
         }
@@ -87,8 +88,20 @@ public:
     Mirroring mirroring() const override {
         return mirror_v_ ? Mirroring::Horizontal : Mirroring::Vertical;
     }
-    bool irq_pending() const override { return irq_pending_; }  // main が毎ステップ確認→CPUへIRQ
-    void clear_irq() override { irq_pending_ = false; }  // CPUが割込受理→クリア
+    // 描画中の走査線ごとに 1 回、PPU から呼ばれる。IRQ カウンタを 1 つ進める
+    void on_a12_clock() override {
+        if (irq_counter_ == 0 || irq_reload_) {
+            irq_counter_ = irq_latch_;  // $C000 のラッチ値をリロード
+            irq_reload_ = false;
+        } else {
+            irq_counter_--;
+        }
+        if (irq_counter_ == 0 && irq_enable_) {
+            irq_pending_ = true;  // 0になった→IRQ要求。実際の差替はゲームのIRQハンドラが行う
+        }
+    }
+    // main が毎ステップ確認→CPUへIRQ。要求は、ゲームが $E000 に書くまで残る
+    bool irq_pending() const override { return irq_pending_; }
 
     // セーブステート（第 19 章）: バンク割当と IRQ カウンタの状態を全部流す
     void serialize(std::ostream& s) const override {
@@ -102,7 +115,6 @@ public:
         wr_pod(s, irq_reload_);
         wr_pod(s, irq_enable_);
         wr_pod(s, irq_pending_);
-        wr_pod(s, last_a12_);
     }
     void deserialize(std::istream& s) override {
         rd_pod(s, bank_select_);
@@ -115,7 +127,6 @@ public:
         rd_pod(s, irq_reload_);
         rd_pod(s, irq_enable_);
         rd_pod(s, irq_pending_);
-        rd_pod(s, last_a12_);
     }
 
 private:
@@ -157,24 +168,6 @@ private:
             chr_slot_[7] = regs_[1] | 1;
         }
     }
-    // PPU アドレス線 A12 (bit12) の 0→1 立ち上がりで IRQ カウンタを進める。
-    // BG=$0xxx / スプライト=$1xxx の構成なら描画中 1 スキャンラインに 1 回
-    // 立ち上がるため、ライン単位のカウンタとして働く
-    void clock_a12(uint16_t a) {
-        bool a12 = a & 0x1000;
-        if (a12 && !last_a12_) {  // 立ち上がりエッジのみ処理
-            if (irq_counter_ == 0 || irq_reload_) {
-                irq_counter_ = irq_latch_;  // $C000 のラッチ値をリロード
-                irq_reload_ = false;
-            } else {
-                irq_counter_--;
-            }
-            if (irq_counter_ == 0 && irq_enable_) {
-                irq_pending_ = true;  // 0になった→IRQ要求。実際の差替はゲームのIRQハンドラが行う
-            }
-        }
-        last_a12_ = a12;  // 次回のエッジ検出用に保存
-    }
 
     Cartridge& c_;
     int prg_banks_ = 0, chr_banks_ = 0;
@@ -185,7 +178,6 @@ private:
     bool mirror_v_ = false;
     uint8_t irq_latch_ = 0, irq_counter_ = 0;
     bool irq_reload_ = false, irq_enable_ = false, irq_pending_ = false;
-    bool last_a12_ = false;
 };
 
 std::unique_ptr<Mapper> make_mmc3(Cartridge& c) {

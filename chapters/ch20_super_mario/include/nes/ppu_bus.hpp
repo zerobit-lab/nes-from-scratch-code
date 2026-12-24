@@ -17,6 +17,7 @@ public:
 
     uint8_t read(uint16_t a);
     void write(uint16_t a, uint8_t v);
+    void on_a12_clock();  // MMC3 の IRQ カウンタを 1 つ進める
 
     // 描画のカラーマルチプレクサ用：パレット RAM（0-31）を直接引く。
     uint8_t palette(uint8_t i) const { return palette_[i & 0x1F]; }

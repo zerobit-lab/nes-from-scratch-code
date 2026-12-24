@@ -88,8 +88,9 @@ private:
     struct Dmc {
         uint16_t timer = 0, timer_period = 428;
         uint8_t output_level = 0;  // 0-127
-        uint8_t shift = 0, bits_left = 0, buffer = 0;
+        uint8_t shift = 0, bits_left = 8, buffer = 0;
         bool buffer_empty = true;
+        bool silence = true;  // 再生データが無い間は ±2 を止める（実機の silence フラグ）
         uint16_t sample_addr_base = 0xC000, sample_len = 1;
         uint16_t cur_addr = 0, bytes_left = 0;
         bool loop = false, irq_enable = false, irq_pending = false, enabled = false;

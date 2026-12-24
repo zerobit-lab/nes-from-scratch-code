@@ -255,7 +255,6 @@ void Ppu::render_pixel() {
 }
 
 // PPUMASK の強調ビット (bit5-7) を最終ピクセルに適用する。docs/11 参照。
-// SMB1 は地下ステージで青強調を使う。
 uint32_t Ppu::apply_emphasis(uint32_t argb) const {
     if ((mask_ & 0xE0) == 0) {
         return argb;

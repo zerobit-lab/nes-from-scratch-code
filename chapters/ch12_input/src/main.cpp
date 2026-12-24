@@ -96,8 +96,8 @@ int main(int argc, char** argv) {
             uint8_t nes;
         };
         static const PadMap kMap[] = {
-            {SDL_CONTROLLER_BUTTON_A, nes::BTN_A},
-            {SDL_CONTROLLER_BUTTON_B, nes::BTN_B},
+            {SDL_CONTROLLER_BUTTON_B, nes::BTN_A},  // 右ボタン（PS の ○）→ A。ファミコンは右が A
+            {SDL_CONTROLLER_BUTTON_A, nes::BTN_B},  // 下ボタン（PS の ×）→ B
             {SDL_CONTROLLER_BUTTON_BACK, nes::BTN_SELECT},
             {SDL_CONTROLLER_BUTTON_START, nes::BTN_START},
             {SDL_CONTROLLER_BUTTON_DPAD_UP, nes::BTN_UP},

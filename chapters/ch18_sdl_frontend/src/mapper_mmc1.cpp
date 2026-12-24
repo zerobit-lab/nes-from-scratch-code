@@ -19,7 +19,8 @@ public:
             return c_.sram[a - 0x6000];  // カートリッジ上のセーブ/ワーク RAM
         }
         if (a >= 0x8000) {
-            return c_.prg_rom[map_prg(a)];  // モード依存の変換は map_prg に集約
+            // モード依存の変換は map_prg に集約。ROM の大きさを超えた番号は先頭へ戻す
+            return c_.prg_rom[map_prg(a) % c_.prg_rom.size()];
         }
         return 0;
     }
@@ -62,7 +63,7 @@ public:
     uint8_t ppu_read(uint16_t a) override {
         uint32_t off = map_chr(a);
         if (!c_.chr_rom.empty()) {
-            return c_.chr_rom[off];
+            return c_.chr_rom[off % c_.chr_rom.size()];
         }
         return c_.chr_ram[off & 0x1FFF];  // CHR RAM 型は 8KB に丸めて参照
     }

@@ -255,7 +255,6 @@ void Ppu::render_pixel() {
 }
 
 // PPUMASK の強調ビット (bit5-7) を最終ピクセルに適用する。docs/11 参照。
-// SMB1 は地下ステージで青強調を使う。
 uint32_t Ppu::apply_emphasis(uint32_t argb) const {
     if ((mask_ & 0xE0) == 0) {
         return argb;
@@ -339,6 +338,10 @@ void Ppu::step() {
         // dot 257 で「次の走査線」に出るスプライトを先読みして集める（11.5）
         if (dot_ == 257) {
             evaluate_sprites();
+        }
+        // 走査線ごとに 1 回、MMC3 の IRQ カウンタを進める（14.5）
+        if (dot_ == 260) {
+            ppu_bus_.on_a12_clock();
         }
     }
 

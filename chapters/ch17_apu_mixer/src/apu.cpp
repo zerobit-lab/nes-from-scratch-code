@@ -164,12 +164,7 @@ uint8_t Apu::Noise::output() const {
 void Apu::Dmc::clock_timer(Bus* bus) {
     if (timer == 0) {
         timer = timer_period;
-        if (bits_left == 0) {
-            bits_left = 8;
-            shift = buffer;
-            buffer_empty = true;
-        }
-        if (!buffer_empty || bits_left > 0) {
+        if (!silence) {  // 弾切れ中は output_level を保持したまま黙る（±2 しない）
             if (shift & 1) {
                 if (output_level <= 125) {
                     output_level += 2;
@@ -182,6 +177,16 @@ void Apu::Dmc::clock_timer(Bus* bus) {
         }
         shift >>= 1;
         bits_left--;
+        if (bits_left == 0) {  // 8bit 使い切った → 次のバイトを装填
+            bits_left = 8;
+            if (buffer_empty) {
+                silence = true;  // バッファが空 → 無音サイクル
+            } else {
+                silence = false;
+                shift = buffer;
+                buffer_empty = true;
+            }
+        }
         if (buffer_empty && bytes_left > 0) {
             buffer = bus->read(cur_addr);
             buffer_empty = false;

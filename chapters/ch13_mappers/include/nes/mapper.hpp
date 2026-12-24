@@ -18,7 +18,6 @@ public:
     // スキャンライン IRQ（MMC3 などで使う）
     virtual void on_a12_clock() {}
     virtual bool irq_pending() const { return false; }
-    virtual void clear_irq() {}
 
     static std::unique_ptr<Mapper> create(Cartridge& c);
 };

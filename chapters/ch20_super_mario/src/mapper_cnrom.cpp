@@ -24,7 +24,8 @@ public:
     }
     // CHR 8KB 窓を丸ごと chr_bank_ に差し替える
     uint8_t ppu_read(uint16_t a) override {
-        return c_.chr_rom[chr_bank_ * 0x2000 + (a & 0x1FFF)];
+        // ROM の大きさを超えたバンク番号は先頭へ戻す
+        return c_.chr_rom[(chr_bank_ * 0x2000 + (a & 0x1FFF)) % c_.chr_rom.size()];
     }
     void ppu_write(uint16_t, uint8_t) override {}  // CHR ROM 固定なので書き込みは無視
     Mirroring mirroring() const override { return c_.mirroring; }  // ヘッダの固定値のまま

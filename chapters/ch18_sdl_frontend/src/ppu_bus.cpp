@@ -65,4 +65,8 @@ void PpuBus::write(uint16_t a, uint8_t v) {
     palette_[p] = v & 0x3F;
 }
 
+void PpuBus::on_a12_clock() {
+    mapper_.on_a12_clock();  // MMC3 以外の Mapper では何も起きない
+}
+
 }  // namespace nes

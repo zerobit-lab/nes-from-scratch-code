@@ -42,8 +42,8 @@ uint8_t poll_gamepad(SDL_GameController* gc) {
         uint8_t nes;
     };
     static const PadMap kMap[] = {
-        {SDL_CONTROLLER_BUTTON_A, BTN_A},
-        {SDL_CONTROLLER_BUTTON_B, BTN_B},
+        {SDL_CONTROLLER_BUTTON_B, BTN_A},  // 右ボタン（PS の ○）→ A。ファミコンは右が A
+        {SDL_CONTROLLER_BUTTON_A, BTN_B},  // 下ボタン（PS の ×）→ B
         {SDL_CONTROLLER_BUTTON_BACK, BTN_SELECT},
         {SDL_CONTROLLER_BUTTON_START, BTN_START},
         {SDL_CONTROLLER_BUTTON_DPAD_UP, BTN_UP},
@@ -163,7 +163,7 @@ int main(int argc, char** argv) {
         auto& a = sys.take_audio();
         SDL_QueueAudio(dev, a.data(), static_cast<Uint32>(a.size() * sizeof(float)));
         a.clear();
-        while (SDL_GetQueuedAudioSize(dev) > 6000) {
+        while (SDL_GetQueuedAudioSize(dev) > 12000) {
             SDL_Delay(1);
         }
 

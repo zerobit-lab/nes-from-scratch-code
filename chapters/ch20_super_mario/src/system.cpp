@@ -46,7 +46,6 @@ void System::run_frame() {
         }
         if (mapper_->irq_pending()) {
             cpu_->trigger_irq();
-            mapper_->clear_irq();
         }
         if (ppu_->frame_ready()) {
             break;
